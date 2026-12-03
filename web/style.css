@@ -96,11 +96,11 @@ button.ghost { background: transparent; }
 
 /* Karty */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
-.card-head { margin-bottom: 14px; position: relative; }
-.card-head h2 { padding-right: 7.5rem; }
-.share-btn { position: absolute; top: 0; right: 0; font: inherit; font-size: 0.78rem; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; cursor: pointer; }
+.card-head { margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; }
+.card-head h2 { flex: 1 1 0; min-width: 0; }
+.card-head p { order: 2; flex-basis: 100%; margin: 2px 0 0; font-size: 0.85rem; }
+.share-btn { order: 1; flex: none; font: inherit; font-size: 0.78rem; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; cursor: pointer; white-space: nowrap; }
 .share-btn:hover { color: var(--ink); border-color: var(--muted); }
-.card-head p { margin: 2px 0 0; font-size: 0.85rem; }
 .state { color: var(--muted); margin: 8px 0; }
 .state.error { color: var(--st3); }
 .note { font-size: 0.8rem; color: var(--muted); margin: 8px 0 0; }

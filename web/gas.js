@@ -23,7 +23,17 @@ async function entsogRange(operator, from, to, onRows) {
 
 async function entsog(operator, from, to) {
   const q = new URLSearchParams({ operatorKey: operator, indicator: 'Physical Flow,Firm Technical', periodType: 'day', from, to, timezone: 'CET', limit: '-1' });
-  const r = await fetch(`${ENTSOG}?${q}`);
+  // ENTSOG czasem odpowiada błędem bez nagłówków CORS (przeglądarka widzi wtedy „Failed to fetch”) — ponawiamy z rosnącym odstępem.
+  let r;
+  for (let i = 0; ; i++) {
+    try {
+      r = await fetch(`${ENTSOG}?${q}`);
+      if (r.status < 500 || i >= 2) break;
+    } catch (e) {
+      if (i >= 2) throw e;
+    }
+    await new Promise((ok) => setTimeout(ok, 800 * (i + 1)));
+  }
   if (r.status === 404) return []; // API odpowiada 404 „No result found”, gdy brak danych
   if (!r.ok) throw new Error(`ENTSOG: HTTP ${r.status}`);
   return (await r.json()).operationaldatas || [];
