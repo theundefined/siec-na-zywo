@@ -2033,7 +2033,7 @@ const tabs = initTabs({
   d: () => { setRange(date, days); renderCo2(); },
   m: () => { renderRcem(); renderMix(); },
   r: () => { renderElecYear(); renderRenYear(); renderBills(); },
-}, { views: { n: 'Teraz', d: 'Dzienne', m: 'Miesięczne', r: 'Roczne' }, def: 'n' });
+}, { views: { n: 'Teraz', d: 'Dzienne', m: 'Miesięczne', r: 'Roczne' }, def: 'n', shareParams: (view) => view === 'd' ? { d: date, dni: days > 1 ? days : null } : {} });
 
 // Przejście z danych bieżących do wykresu tej wielkości w zakładce dziennej (dla dzisiejszej doby).
 function goDaily(id) {

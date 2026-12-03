@@ -202,7 +202,7 @@ export const EU_NAMES = { EU27_2020: 'UE-27', BE: 'Belgia', BG: 'Bułgaria', CZ:
 // onShow[v] wywoływane przy pierwszym otwarciu zakładki (dane ładowane dopiero wtedy).
 export const VIEWS = { d: 'Dzienne', m: 'Miesięczne', r: 'Roczne' };
 // views — mapa zakładek (domyślnie VIEWS), def — zakładka otwierana bez ?v=. Zwraca {get, show}.
-export function initTabs(onShow, { views: tabs = VIEWS, def = 'd' } = {}) {
+export function initTabs(onShow, { views: tabs = VIEWS, def = 'd', shareParams } = {}) {
   const nav = $('#views');
   let v = new URLSearchParams(location.search).get('v');
   if (!tabs[v]) v = def;
@@ -222,7 +222,63 @@ export function initTabs(onShow, { views: tabs = VIEWS, def = 'd' } = {}) {
   };
   nav.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b && b.dataset.v !== v) show(b.dataset.v); });
   show(v);
+  initShare(def, shareParams);
   return { get: () => v, show: (nv) => nv !== v && tabs[nv] && show(nv) };
+}
+
+// ---------- Udostępnianie sekcji ----------
+// Przycisk w nagłówku każdej karty kopiuje link do niej: zakładka (?v=), parametry widoku (np. data, kraj) i kotwica (#id).
+// params(view) zwraca dodatkowe parametry adresu dla danej zakładki (undefined/null = pomiń).
+function initShare(def, params) {
+  const link = (card) => {
+    const view = card.dataset.view.split(' ')[0];
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = card.id;
+    if (view !== def) url.searchParams.set('v', view);
+    if (view === 'm' || view === 'r') {
+      const g = new URLSearchParams(location.search).get('kraj');
+      if (g) url.searchParams.set('kraj', g);
+    }
+    for (const [k, val] of Object.entries(params?.(view) || {})) if (val != null) url.searchParams.set(k, val);
+    return url.href;
+  };
+  const copy = async (text) => {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* brak uprawnień / http */ }
+    const ta = Object.assign(document.createElement('textarea'), { value: text });
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* niedostępne */ }
+    ta.remove();
+    return ok;
+  };
+  document.querySelectorAll('section.card[id]').forEach((card) => {
+    const head = card.querySelector('.card-head');
+    if (!head) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'share-btn';
+    b.textContent = '🔗 Udostępnij';
+    b.title = 'Skopiuj link do tej sekcji';
+    let timer;
+    b.addEventListener('click', async () => {
+      const url = link(card);
+      const ok = await copy(url);
+      b.textContent = ok ? '✓ Skopiowano' : 'Nie udało się skopiować';
+      if (!ok) prompt('Skopiuj link:', url);
+      clearTimeout(timer);
+      timer = setTimeout(() => { b.textContent = '🔗 Udostępnij'; }, 2000);
+    });
+    head.append(b);
+  });
+  // Kotwica z adresu: sekcje są ukrywane i wypełniane dopiero po starcie, więc przeglądarka sama nie trafi — przewijamy ręcznie.
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!id) return;
+  const go = () => document.getElementById(id)?.scrollIntoView({ block: 'start' });
+  requestAnimationFrame(go);
+  setTimeout(go, 1500);
 }
 
 // Usuwa przerysowania wykresów z podanych grup (np. przy zmianie dnia), zostawiając pozostałe zakładki.
