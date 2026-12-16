@@ -25,7 +25,10 @@ Aplikacja instaluje się jak PWA (`manifest.webmanifest`, `sw.js`: pliki strony 
 | `his-wlk-cal` | `business_date eq 'D'` | Wielkości bilansowe KSE, kwadranse; `jgm` < 0 = pompowanie w elektrowniach szczytowo-pompowych, `swm_p`/`swm_np` = saldo wymiany. Nie używany przez aplikację. |
 
 Bilans: produkcja (`his-gen-pal-sire`) − zapotrzebowanie (`kse-load`) − eksport netto ≈ pompowanie (−`jgm`),
-z dokładnością do kilkudziesięciu MW. Pełny wykaz endpointów: `https://api.raporty.pse.pl/api/openapi`.
+z dokładnością do kilkudziesięciu MW — tak było do 1.12.2026. Od 2.12 zostaje reszta 150–400 MW. Strona rozbija ją na:
+A = `his-gen-pal-sire` − (`jg` + `jnwrb`) (od 2.12 stałe +150…250 MW), B = przepływy fizyczne − (`swm_p` + `swm_np`) (40–110 MW),
+C = niezamknięcie własnego bilansu PSE (`demand ≈ jg + jnwrb + swm + jgm`): prostokątne bloki 2–4 h, ±200–430 MW,
+zerujące się w skali dni (hipoteza: magazyny energii lub przesunięcie obciążenia). Pełny wykaz endpointów: `https://api.raporty.pse.pl/api/openapi`.
 
 Pułapki:
 - `dtime` to **koniec** przedziału (`00:15` = 00:00–00:15), a w `pdgsz` to **początek** godziny.
