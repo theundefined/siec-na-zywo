@@ -661,12 +661,25 @@ async function renderBalance({ silent = false } = {}) {
     }
     // Pobór mocy przez elektrownie szczytowo-pompowe (jgm < 0 = pompowanie).
     const pump = new Array(n).fill(null);
+    // Własny bilans PSE (his-wlk-cal): zapotrzebowanie ≈ jg + jnwrb + saldo wymiany (swm_p + swm_np) + jgm.
+    // Służy do rozbicia „niezbilansowania” na trzy źródła (patrz niżej).
+    const wlkGen = new Array(n).fill(null); // jg + jnwrb: generacja w ujęciu bilansu PSE
+    const wlkSwm = new Array(n).fill(null); // saldo planowe wymiany (dodatnie = import)
     for (const r of wlkRows) {
       const i = grid.index.get(utc(r.dtime_utc) - Q);
       if (i != null && r.jgm != null) pump[i] = Math.max(0, -r.jgm);
+      if (i != null && r.jg != null && r.jnwrb != null) wlkGen[i] = r.jg + r.jnwrb;
+      if (i != null && (r.swm_p != null || r.swm_np != null)) wlkSwm[i] = (r.swm_p || 0) + (r.swm_np || 0);
     }
     const resid = diff.map((d, i) => (d == null || exp[i] == null ? null : d - exp[i]));
     const rest = resid.map((r, i) => (r == null || pump[i] == null ? null : r - pump[i]));
+    // Rozbicie niezbilansowania (rest = A + B + C):
+    //  A — suma his-gen-pal-sire ponad generację w bilansie PSE (jg + jnwrb): różnica między dwoma raportami PSE,
+    //  B — przepływy fizyczne ponad planowe saldo wymiany (swm): fizyka a plan,
+    //  C — reszta: niezamknięcie własnego bilansu PSE (zapotrzebowanie vs jg + jnwrb + swm + jgm).
+    const compA = gen.map((g, i) => (g == null || wlkGen[i] == null || rest[i] == null ? null : g - wlkGen[i]));
+    const compB = exp.map((e, i) => (e == null || wlkSwm[i] == null || rest[i] == null ? null : -e - wlkSwm[i]));
+    const compC = rest.map((r, i) => (r == null || compA[i] == null || compB[i] == null ? null : r - compA[i] - compB[i]));
     const series = [
       { name: 'Zapotrzebowanie (rzeczywiste)', color: 'var(--ink-2)', values: ac },
       { name: 'Produkcja (suma generacji)', color: 'var(--s7)', values: gen },
@@ -687,6 +700,10 @@ async function renderBalance({ silent = false } = {}) {
     const rb = resid.map((_, i) => i).filter((i) => rest[i] != null);
     const avg = (arr) => rb.reduce((a, i) => a + arr[i], 0) / rb.length;
     const maxAbs = (arr) => rb.reduce((a, i) => Math.max(a, Math.abs(arr[i])), 0);
+    const rbc = rb.filter((i) => compC[i] != null);
+    const avgC = (arr) => (rbc.length ? rbc.reduce((a, i) => a + arr[i], 0) / rbc.length : 0);
+    const maxAbsC = (arr) => rbc.reduce((a, i) => Math.max(a, Math.abs(arr[i])), 0);
+    const sgn = (v) => `${v >= 0 ? '+' : '−'}${mw(Math.abs(v))}`;
     const residSeries = [
       { name: 'Produkcja − (zapotrzebowanie + eksport)', color: 'var(--ink-2)', values: resid },
       { name: 'Pompowanie w elektrowniach szczytowo-pompowych', color: 'var(--g-woda)', values: pump.map((p, i) => (resid[i] == null ? null : p)) },
@@ -700,7 +717,17 @@ async function renderBalance({ silent = false } = {}) {
           { l: 'Po uwzględnieniu pompowania', v: `śr. ${avg(rest) >= 0 ? '+' : '−'}${mw(Math.abs(avg(rest)))}`, d: `maks. odchyłka ±${mw(maxAbs(rest))}` },
         ]) +
         '<div class="chart" id="resid-chart"></div>' +
-        '<p class="note">Nie pokrywa się: część produkcji zużywają elektrownie szczytowo-pompowe na pompowanie wody (nie jest to ujęte w zapotrzebowaniu KSE). Po jego odjęciu bilans zamyka się z dokładnością do kilkudziesięciu MW. Eksport netto: przepływy fizyczne na wszystkich granicach (PSE, przeplywy-mocy); pompowanie: his-wlk-cal (jgm).</p>';
+        '<p class="note">Nie pokrywa się: część produkcji zużywają elektrownie szczytowo-pompowe na pompowanie wody (nie jest to ujęte w zapotrzebowaniu KSE). Eksport netto: przepływy fizyczne na wszystkich granicach (PSE, przeplywy-mocy); pompowanie: his-wlk-cal (jgm). Po odjęciu pompowania zostaje reszta — rozbita niżej na trzy źródła.</p>' +
+        (rbc.length
+          ? '<h3 class="sub-h">Skąd bierze się reszta po pompowaniu?</h3>' +
+            tilesHtml([
+              { l: 'A · generacja: raport „wg źródeł” ponad bilans PSE', v: `śr. ${sgn(avgC(compA))}`, d: `his-gen-pal-sire − (jg + jnwrb); maks. ${mw(maxAbsC(compA))}` },
+              { l: 'B · przepływy fizyczne ponad planowe saldo', v: `śr. ${sgn(avgC(compB))}`, d: `przeplywy-mocy − swm; maks. ${mw(maxAbsC(compB))}` },
+              { l: 'C · niezamknięcie bilansu PSE', v: `śr. ${sgn(avgC(compC))}`, d: `bloki o stałej mocy; maks. ${mw(maxAbsC(compC))}` },
+            ]) +
+            '<div class="chart" id="comp-chart"></div>' +
+            '<p class="note">Reszta = A + B + C. <b>A</b>: dwa raporty PSE o generacji (suma „wg źródeł” i bilans w his-wlk-cal) miały do 1.12.2026 tę samą sumę, od 2.12 raport „wg źródeł” jest wyższy o ok. 150–250 MW, prawie stałą wartość przez całą dobę — wygląda na zmianę definicji lub zakresu danych. <b>B</b>: różnica między przepływami fizycznymi a planowym saldem wymiany, zwykle 40–110 MW. <b>C</b>: własny bilans PSE nie zamyka się w prostokątnych blokach 2–4 h o mocy 200–430 MW, w ciągu kilku dni po równo w obie strony — tak zachowywałyby się magazyny energii (ładowanie poza zapotrzebowaniem, rozładowanie poza generacją) lub przesunięcie obciążenia; to hipoteza, PSE tego nie publikuje.</p>'
+          : '');
     const tradeHtml = tradeValue(grid, impP, expP, price);
     const D = disp(grid);
     const acD = D.down(ac);
@@ -710,6 +737,12 @@ async function renderBalance({ silent = false } = {}) {
     const pumpD = D.down(pump);
     const residD = D.down(resid);
     const restD = D.down(rest);
+    const compSeriesD = [
+      { name: 'A · generacja: „wg źródeł” ponad bilans PSE', color: 'var(--s2)', values: D.down(compA) },
+      { name: 'B · przepływy fizyczne ponad planowe saldo', color: 'var(--s1)', values: D.down(compB) },
+      { name: 'C · niezamknięcie bilansu PSE', color: 'var(--s7)', values: D.down(compC) },
+      { name: 'Razem (reszta po pompowaniu)', color: 'var(--ink-2)', values: restD },
+    ];
     const seriesD = series.map((x) => ({ ...x, values: D.down(x.values) }));
     const residSeriesD = residSeries.map((x) => ({ ...x, values: D.down(x.values) }));
     box.innerHTML = tilesHtml(tiles) +
@@ -718,8 +751,8 @@ async function renderBalance({ silent = false } = {}) {
       '<div class="chart" id="diff-chart"></div>' +
       residHtml +
       tradeHtml.html +
-      table(['Okres', 'Zapotrzebowanie [MW]', 'Produkcja [MW]', 'Produkcja − zapotrz. [MW]', 'Eksport netto [MW]', 'Pompowanie [MW]', 'Niezbilansowane [MW]'],
-        D.starts.map((_, i) => [D.lab(i), ...[acD[i], genD[i], diffD[i], expD[i], pumpD[i], restD[i]].map((v) => (v == null ? '—' : fmt0.format(v)))]));
+      table(['Okres', 'Zapotrzebowanie [MW]', 'Produkcja [MW]', 'Produkcja − zapotrz. [MW]', 'Eksport netto [MW]', 'Pompowanie [MW]', 'Niezbilansowane [MW]', 'w tym A [MW]', 'B [MW]', 'C [MW]'],
+        D.starts.map((_, i) => [D.lab(i), ...[acD[i], genD[i], diffD[i], expD[i], pumpD[i], restD[i], compSeriesD[0].values[i], compSeriesD[1].values[i], compSeriesD[2].values[i]].map((v) => (v == null ? '—' : fmt0.format(v)))]));
     drawChart('bal', $('#bal-chart'), {
       n: D.n, series: seriesD, band: { a: 1, b: 0, pos: 'var(--exp)', neg: 'var(--imp)' }, xTicks: D.ticks, label: `Zapotrzebowanie a produkcja energii${D.unit}`,
       legendExtra: '<span class="key"><i class="sw wash" style="background:var(--exp)"></i>nadwyżka (eksport)</span><span class="key"><i class="sw wash" style="background:var(--imp)"></i>niedobór (import)</span>',
@@ -750,6 +783,12 @@ async function renderBalance({ silent = false } = {}) {
           { name: 'Pompowanie', color: 'var(--g-woda)', value: mw(pumpD[i]) },
           { name: 'Niezbilansowane', value: mw(restD[i]) },
         ]),
+      });
+    if (rbc.length)
+      drawChart('comp', $('#comp-chart'), {
+        n: D.n, series: compSeriesD, xTicks: D.ticks, height: 240, label: 'Reszta po pompowaniu: rozbicie na A, B i C',
+        nowIndex: D.now,
+        tooltip: (i, on) => tipRows(D.lab(i), compSeriesD.filter((x) => on(x.name)).map((x) => ({ name: x.name, color: x.color, value: x.values[i] == null ? '—' : mw(x.values[i]) }))),
       });
     tradeHtml.draw();
     run.restore();
