@@ -43,7 +43,13 @@ export const $ = (s) => document.querySelector(s);
 export const plural = (n, [one, few, many]) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const mw = (v) => (v == null ? '—' : `${fmt0.format(v)} MW`);
-export const errorBox = (e) => `<p class="state error">Nie udało się pobrać danych (${esc(e.message || e)}). Spróbuj odświeżyć.</p>`;
+export const errorBox = (e) => `<p class="state error">Nie udało się pobrać danych (${esc(e.message || e)}).</p>`;
+// Komunikat o błędzie z przyciskiem ponowienia: retry() odświeża tylko tę sekcję, a porcje pobrane wcześniej
+// zostają w pamięci podręcznej, więc ponownie lecą tylko nieudane zapytania.
+export function fail(box, e, retry) {
+  box.innerHTML = `${errorBox(e)}<button type="button" class="retry-btn">↻ Odśwież</button>`;
+  box.querySelector('.retry-btn').addEventListener('click', (ev) => { ev.currentTarget.disabled = true; retry(); }, { once: true });
+}
 export const empty = (msg) => `<p class="state">${msg}</p>`;
 
 export function table(head, rows) {

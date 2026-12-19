@@ -1,7 +1,7 @@
 // Sekcje strony „Prąd” oparte na statystyce Eurostatu (miesięcznej, półrocznej i rocznej) — niezależne od wybranego dnia.
 // Kraj wybiera się w zakładkach „Miesięczne” i „Roczne” (GEO z common.js; domyślnie Polska).
 import { tipRows, fmt0, fmt2 } from './charts.js';
-import { $, eurostat, EU_NAMES, MONTHS, esc, errorBox, empty, table, tilesHtml, drawChart, rangeSeg, yearSelect, staleNote, GEO, GEO_NAME, CUR, CUR_SYM } from './common.js';
+import { $, eurostat, EU_NAMES, MONTHS, esc, errorBox, fail, empty, table, tilesHtml, drawChart, rangeSeg, yearSelect, staleNote, GEO, GEO_NAME, CUR, CUR_SYM } from './common.js';
 
 const twh = (v) => (v == null ? '—' : `${fmt2.format(v)} TWh`);
 const pc = (v) => (v == null ? '—' : `${fmt0.format(v)}%`);
@@ -86,7 +86,7 @@ export async function renderMix() {
       tooltip: (i) => tipRows(mLabel(months[i]), [{ name: 'Import', color: 'var(--imp)', value: twh(imp[i] / 1000) }, { name: 'Eksport', color: 'var(--exp)', value: twh(exp[i] / 1000) }, { name: 'Saldo', value: net[i] == null ? '—' : `${net[i] >= 0 ? '+' : '−'}${twh(Math.abs(net[i]))}` }]),
     }, 'mix');
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderMix());
   }
 }
 
@@ -111,7 +111,7 @@ export async function renderRenYear() {
       tooltip: (i, on) => tipRows(renYears[i], REN.filter(([, name]) => on(name)).map(([c, name, col]) => ({ name, color: col, value: `${pc(rv(GEO, c, renYears[i]))} (UE-27: ${pc(rv('EU27_2020', c, renYears[i]))})` }))),
     }, 'ren-y');
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderRenYear());
   }
 }
 
@@ -208,7 +208,7 @@ export async function renderElecYear() {
     };
     draw();
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderElecYear());
   }
 }
 
@@ -314,6 +314,6 @@ export async function renderBills() {
     };
     draw();
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderBills());
   }
 }

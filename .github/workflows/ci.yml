@@ -1,0 +1,37 @@
+name: Testy (pull request)
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Składnia JS (moduły ES)
+        run: for f in web/*.js; do node --check "$f"; done
+      - name: Składnia skryptu Pythona
+        run: python3 -m py_compile scripts/fetch_data.py
+      - name: Poprawność JSON (manifest)
+        run: node -e "JSON.parse(require('fs').readFileSync('web/manifest.webmanifest','utf8'))"
+      - name: Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Test dymny strony (przeglądarka, źródła danych podstawione)
+        run: node tests/smoke.mjs
