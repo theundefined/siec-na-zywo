@@ -1,6 +1,6 @@
 import { renderMix, renderBills, renderRenYear, renderElecYear } from './stats.js';
 import { tipRows, placeTip, hideTip, fmt0, fmt2 } from './charts.js';
-import { pse, FILES, TZ, HOUR, fKey, warsaw, todayIso, addDays, MONTHS, $, plural, esc, mw, errorBox, empty, table, tilesHtml, redraws, views, drawChart as drawChartC, initTheme, initInstall, initTabs, clearGroups, staleNote, initCountry } from './common.js';
+import { pse, FILES, TZ, HOUR, fKey, warsaw, todayIso, addDays, MONTHS, $, plural, esc, mw, errorBox, fail, empty, table, tilesHtml, redraws, views, drawChart as drawChartC, initTheme, initInstall, initTabs, clearGroups, staleNote, initCountry } from './common.js';
 
 // ---------- Źródła danych (te same co w aplikacji Energetyczny Kompas) ----------
 
@@ -454,7 +454,7 @@ async function renderKompas({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderKompas());
   }
 }
 
@@ -532,7 +532,7 @@ async function renderLoad({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderLoad());
   }
 }
 
@@ -794,7 +794,7 @@ async function renderBalance({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderBalance());
   }
 }
 
@@ -864,7 +864,7 @@ async function renderUtil({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderUtil());
   }
 }
 
@@ -906,7 +906,7 @@ async function renderGen({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderGen());
   }
 }
 
@@ -951,7 +951,7 @@ async function renderRce({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderRce());
   }
 }
 
@@ -978,7 +978,7 @@ async function renderRcem() {
       tooltip: (i, on) => tipRows(MONTHS[i], series.slice().reverse().filter((s) => on(s.name)).map((s) => ({ name: s.name, color: s.color, value: s.values[i] == null ? '—' : `${fmt2.format(s.values[i])} zł/MWh` }))),
     }, 'rcem');
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderRcem());
   }
 }
 
@@ -1040,7 +1040,7 @@ async function renderNow() {
     lastNow = await file('przesyly.json');
     await drawNow();
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderNow());
   }
 }
 
@@ -1268,7 +1268,7 @@ async function renderPrices({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderPrices());
   }
 }
 
@@ -1349,7 +1349,7 @@ async function renderCurt({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderCurt());
   }
 }
 
@@ -1466,7 +1466,7 @@ async function renderFcst({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderFcst());
   }
 }
 
@@ -1558,7 +1558,7 @@ async function renderUnits({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderUnits());
   }
 }
 
@@ -1659,7 +1659,7 @@ async function renderPlan({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderPlan());
   }
 }
 
@@ -1695,7 +1695,7 @@ async function renderLolp({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderLolp());
   }
 }
 
@@ -1741,7 +1741,7 @@ async function renderCo2() {
       renderCo2();
     });
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderCo2());
   }
 }
 
@@ -1809,7 +1809,7 @@ async function renderReserve({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderReserve());
   }
 }
 
@@ -1870,7 +1870,7 @@ async function renderPkd({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderPkd());
   }
 }
 
@@ -1947,7 +1947,7 @@ async function renderLimits({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderLimits());
   }
 }
 
@@ -2015,7 +2015,7 @@ async function renderBalAct({ silent = false } = {}) {
     run.restore();
   } catch (e) {
     if (run.stale()) return;
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderBalAct());
   }
 }
 

@@ -1,5 +1,5 @@
 import { tipRows, fmt0, fmt2 } from './charts.js';
-import { pse, eurostat, EU_NAMES, plural, warsaw, todayIso, addDays, MONTHS, $, esc, errorBox, empty, table, tilesHtml, drawChart, initTheme, initInstall, initTabs, clearGroups, rangeSeg, yearSelect, staleNote, GEO, GEO_NAME, initCountry } from './common.js';
+import { pse, eurostat, EU_NAMES, plural, warsaw, todayIso, addDays, MONTHS, $, esc, errorBox, fail, empty, table, tilesHtml, drawChart, initTheme, initInstall, initTabs, clearGroups, rangeSeg, yearSelect, staleNote, GEO, GEO_NAME, initCountry } from './common.js';
 
 // ---------- Źródło: ENTSOG Transparency Platform (dane GAZ-SYSTEM), bez klucza, CORS * ----------
 // Przepływy fizyczne (Physical Flow) i moc techniczna ciągła (Firm Technical) w punktach systemu przesyłowego,
@@ -392,7 +392,7 @@ async function renderUsesMonthly() {
       ]),
     }, 'g-uses-m');
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderUsesMonthly());
   }
 }
 
@@ -476,7 +476,7 @@ async function renderUsesYear() {
     };
     draw();
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderUsesYear());
   }
 }
 
@@ -526,7 +526,7 @@ async function renderDepMonthly() {
       tooltip: (i) => { const x = byM.get(months[i]); return tipRows(mLabel(months[i]), [{ name: 'Udział importu netto', color: 'var(--g-gaz)', value: pcF(share[i]) }, { name: 'Import', value: `${fmt2.format(x.imp / 1000)} TWh` }, { name: 'Eksport', value: `${fmt2.format(x.exp / 1000)} TWh` }, { name: 'Wydobycie krajowe', value: `${fmt2.format(x.prod / 1000)} TWh` }]); },
     }, 'dep-m');
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderDepMonthly());
   }
 }
 
@@ -565,7 +565,7 @@ async function renderDepYear() {
     };
     draw();
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderDepYear());
   }
 }
 
@@ -861,7 +861,7 @@ async function renderPower(s) {
       tooltip: (i) => tipRows(s.weekly ? lab(s, i) : fDay.format(dt(s.days[i])), [{ name: 'Gaz ziemny', color: 'var(--g-gaz)', value: gz[i] == null ? '—' : `${fmt2.format(gz[i])} GWh` }, { name: 'Gaz koksowniczy', value: gk[i] == null ? '—' : `${fmt2.format(gk[i])} GWh` }]),
     }, 'gas');
   } catch (e) {
-    box.innerHTML = errorBox(e);
+    fail(box, e, () => renderPower(s));
   }
 }
 
@@ -897,9 +897,19 @@ function applyData(d) {
 }
 
 // Dane ENTSOG pobieramy zawsze (potrzebne też w zakładce miesięcznej); Eurostat — dopiero po otwarciu zakładki.
-const dataReady = loadData(Math.max(370, Math.min(MAX_HISTORY, range))).then(applyData);
+let dataReady = loadData(Math.max(370, Math.min(MAX_HISTORY, range))).then(applyData);
+function showDaily() {
+  dataReady.then(renderAll, (e) => {
+    const retry = () => {
+      for (const id of SECTIONS) $(`#${id}-body`).innerHTML = empty('Ładowanie…');
+      dataReady = loadData(Math.max(370, Math.min(MAX_HISTORY, range))).then(applyData);
+      showDaily();
+    };
+    for (const id of SECTIONS) fail($(`#${id}-body`), e, retry);
+  });
+}
 initTabs({
-  d: () => dataReady.then(renderAll, (e) => { for (const id of SECTIONS) $(`#${id}-body`).innerHTML = errorBox(e); }),
+  d: showDaily,
   m: () => { renderUsesMonthly(); renderDepMonthly(); },
   r: () => { renderUsesYear(); renderDepYear(); },
 });
