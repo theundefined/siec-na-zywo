@@ -175,7 +175,9 @@ function begin(box, silent) {
 const PSE_START = '2024-06-14';
 const LADDER = [1, 3, 7, 14, 31, 92];
 const qs0 = new URLSearchParams(location.search);
-let date = qs0.get('d') || todayIso();
+// Data z linku bywa ucięta lub przekręcona — niepoprawną (np. 2026-1 albo 2026-02-31) zastępujemy dzisiejszą.
+const qd = qs0.get('d') || '';
+let date = /^\d{4}-\d{2}-\d{2}$/.test(qd) && !Number.isNaN(Date.parse(qd)) && addDays(qd, 0) === qd ? qd : todayIso();
 let days = LADDER.includes(+qs0.get('dni')) ? +qs0.get('dni') : 1;
 let from = addDays(date, -(days - 1));
 const fDM = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });

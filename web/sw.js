@@ -1,6 +1,8 @@
 // Service worker: pozwala zainstalować stronę jako aplikację i otworzyć ją bez sieci (ostatnia wersja plików strony).
 // Dane (PSE, ENTSOG, pliki aplikacji, ceny gazu) zawsze pobieramy z sieci — nie są buforowane.
-const CACHE = 'siec-na-zywo-v13';
+// Na theundefined.github.io Cache API jest wspólne dla wszystkich projektów — usuwamy tylko własne stare wersje.
+const PREFIX = 'siec-na-zywo-';
+const CACHE = `${PREFIX}v14`;
 const SHELL = ['./', 'index.html', 'gaz.html', 'style.css', 'app.js', 'gas.js', 'common.js', 'charts.js', 'stats.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -8,7 +10,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Pliki strony: najpierw sieć (zawsze świeża wersja), bufor tylko awaryjnie bez połączenia.

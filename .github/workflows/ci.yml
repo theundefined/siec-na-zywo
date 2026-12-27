@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - uses: actions/setup-python@v7
@@ -29,6 +29,8 @@ jobs:
         run: python3 -m py_compile scripts/fetch_data.py
       - name: Poprawność JSON (manifest)
         run: node -e "JSON.parse(require('fs').readFileSync('web/manifest.webmanifest','utf8'))"
+      - name: Service worker (czyści tylko własny cache)
+        run: node --test tests/sw.test.mjs
       - name: Playwright
         run: |
           npm install --no-save --no-package-lock playwright

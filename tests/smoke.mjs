@@ -60,6 +60,21 @@ try {
     check(errors.length === 0, `${label}: brak nieobsłużonych błędów JS${errors.length ? ' — ' + errors.join(' | ') : ''}`);
     await ctx.close();
   }
+
+  // Ucięta albo przekręcona data w udostępnionym linku nie może wywracać całej strony.
+  for (const d of ['2026-1', 'abc', '2026-02-31']) {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/*', (route) => (route.request().url().startsWith(base)
+      ? route.fallback()
+      : route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"value":[]}' })));
+    await page.goto(`${base}/index.html?v=d&d=${d}`);
+    await page.waitForFunction(() => document.querySelector('#date-label')?.textContent.startsWith('Dziś'), null, { timeout: 10000 }).catch(() => {});
+    const label = await page.locator('#date-label').textContent();
+    check(errors.length === 0 && label.startsWith('Dziś'), `link z datą „${d}” pokazuje dzisiejszą dobę (${errors[0] || label})`);
+    await page.close();
+  }
 } finally {
   await browser.close();
   server.close();
