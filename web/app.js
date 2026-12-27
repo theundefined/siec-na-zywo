@@ -2085,6 +2085,15 @@ function goDaily(id) {
 
 // Odświeżanie: bilans co minutę, dane doby co 5 minut (gdy oglądamy dziś).
 setInterval(renderNow, 60e3);
+// Strona otwarta przez północ: widok „dziś” przechodzi na nową dobę (inaczej etykieta kłamie, a odświeżanie ustaje).
+let seenToday = todayIso();
+setInterval(() => {
+  const t = todayIso();
+  if (t === seenToday) return;
+  const followed = date === seenToday;
+  seenToday = t;
+  setRange(followed ? t : date);
+}, 60e3);
 setInterval(() => {
   if (from <= todayIso() && todayIso() <= date) {
     const silent = { silent: true };

@@ -75,6 +75,19 @@ try {
     check(errors.length === 0 && label.startsWith('Dziś'), `link z datą „${d}” pokazuje dzisiejszą dobę (${errors[0] || label})`);
     await page.close();
   }
+
+  // Strona otwarta przez północ przechodzi na nową dobę.
+  const night = await browser.newPage({ serviceWorkers: 'block' });
+  await night.clock.install({ time: new Date('2026-03-10T23:50:00+01:00') });
+  await night.route('**/*', (route) => (route.request().url().startsWith(base)
+    ? route.fallback()
+    : route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"value":[]}' })));
+  await night.goto(`${base}/index.html?v=d`);
+  await night.waitForFunction(() => document.querySelector('#date-label')?.textContent.startsWith('Dziś'), null, { polling: 100, timeout: 10000 }).catch(() => {});
+  await night.clock.runFor('20:00');
+  const nightLabel = await night.locator('#date-label').textContent();
+  check(/^Dziś, .*11 marca/.test(nightLabel), `po północy widok „dziś” pokazuje nową dobę (${nightLabel})`);
+  await night.close();
 } finally {
   await browser.close();
   server.close();
